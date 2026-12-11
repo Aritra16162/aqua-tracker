@@ -1,0 +1,188 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimeStr(val) {
+      return val is string && val.size() == 5 && val.matches('^[0-2][0-9]:[0-5][0-9]$');
+    }
+
+    function isValidDateStr(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidWaterIntake(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.quantityMl is int && data.quantityMl >= 1 && data.quantityMl <= 10000 &&
+             isValidDateStr(data.date) &&
+             data.timestampMillis is int && data.timestampMillis > 0 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 240));
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 60 &&
+             data.dailyGoalMl is int && data.dailyGoalMl >= 500 && data.dailyGoalMl <= 10000 &&
+             data.preferredUnit in ['ML', 'FL_OZ'] &&
+             data.reminderEnabled is bool &&
+             data.reminderPaused is bool &&
+             isValidTimeStr(data.reminderStartTime) &&
+             isValidTimeStr(data.reminderEndTime) &&
+             data.reminderIntervalMinutes is int && data.reminderIntervalMinutes >= 15 && data.reminderIntervalMinutes <= 360 &&
+             isValidTimeStr(data.wakeUpTime) &&
+             isValidTimeStr(data.sleepTime) &&
+             data.themeMode in ['LIGHT', 'DARK', 'SYSTEM'] &&
+             (!('weatherCity' in data) || (data.weatherCity is string && data.weatherCity.size() <= 80));
+    }
+
+    function isValidAchievement(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.achievementName is string && data.achievementName.size() >= 1 && data.achievementName.size() <= 80 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 240 &&
+             data.points is int && data.points >= 0 && data.points <= 10000 &&
+             data.unlocked is bool &&
+             (!('unlockedDate' in data) || isValidDateStr(data.unlockedDate));
+    }
+
+    function isValidFocusSession(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.mode in ['STUDY', 'WORK', 'MEETING'] &&
+             data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 240 &&
+             data.startTimeMillis is int && data.startTimeMillis > 0 &&
+             data.endTimeMillis is int && data.endTimeMillis >= data.startTimeMillis &&
+             data.completed is bool;
+    }
+
+    function isValidPlantProgress(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.currentStage is int && data.currentStage >= 1 && data.currentStage <= 6 &&
+             data.growthPoints is int && data.growthPoints >= 0 && data.growthPoints <= 1000000 &&
+             data.lastUpdatedMillis is int && data.lastUpdatedMillis > 0;
+    }
+
+    match /users/{userId}/water_intake/{intakeId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(intakeId);
+      allow create: if isOwner(userId) && isValidId(intakeId) &&
+                       incoming().keys().hasAll(['userId', 'quantityMl', 'date', 'timestampMillis', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'quantityMl', 'date', 'timestampMillis', 'note', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidWaterIntake(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(intakeId) &&
+                       isValidWaterIntake(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['quantityMl', 'date', 'timestampMillis', 'note', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(intakeId);
+    }
+
+    match /users/{userId}/settings/preferences {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'userName', 'dailyGoalMl', 'preferredUnit',
+                         'reminderEnabled', 'reminderPaused', 'reminderStartTime', 'reminderEndTime',
+                         'reminderIntervalMinutes', 'wakeUpTime', 'sleepTime', 'themeMode',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'userName', 'dailyGoalMl', 'preferredUnit',
+                         'reminderEnabled', 'reminderPaused', 'reminderStartTime', 'reminderEndTime',
+                         'reminderIntervalMinutes', 'wakeUpTime', 'sleepTime', 'themeMode',
+                         'weatherCity', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserSettings(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidUserSettings(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'userName', 'dailyGoalMl', 'preferredUnit',
+                         'reminderEnabled', 'reminderPaused', 'reminderStartTime', 'reminderEndTime',
+                         'reminderIntervalMinutes', 'wakeUpTime', 'sleepTime', 'themeMode',
+                         'weatherCity', 'updatedAt'
+                       ]);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/achievements/{achievementId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(achievementId);
+      allow create: if isOwner(userId) && isValidId(achievementId) &&
+                       incoming().keys().hasAll(['userId', 'achievementName', 'description', 'points', 'unlocked', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'achievementName', 'description', 'points', 'unlocked', 'unlockedDate', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidAchievement(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(achievementId) &&
+                       isValidAchievement(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['achievementName', 'description', 'points', 'unlocked', 'unlockedDate', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(achievementId);
+    }
+
+    match /users/{userId}/focus_sessions/{sessionId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(sessionId);
+      allow create: if isOwner(userId) && isValidId(sessionId) &&
+                       incoming().keys().hasAll(['userId', 'mode', 'durationMinutes', 'startTimeMillis', 'endTimeMillis', 'completed', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'mode', 'durationMinutes', 'startTimeMillis', 'endTimeMillis', 'completed', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidFocusSession(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(sessionId) &&
+                       isValidFocusSession(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['endTimeMillis', 'completed', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(sessionId);
+    }
+
+    match /users/{userId}/plant/progress {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       incoming().keys().hasAll(['userId', 'currentStage', 'growthPoints', 'lastUpdatedMillis', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'currentStage', 'growthPoints', 'lastUpdatedMillis', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidPlantProgress(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidPlantProgress(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['currentStage', 'growthPoints', 'lastUpdatedMillis', 'updatedAt']);
+      allow delete: if isOwner(userId);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "AquaTrack",
+  "description": "AquaTrack – Smart Hydration Companion for daily water tracking, analytics, virtual garden, smart reminders, and Aqua AI assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

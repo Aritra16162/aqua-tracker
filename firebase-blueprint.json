@@ -1,0 +1,125 @@
+{
+  "entities": {
+    "WaterIntake": {
+      "title": "WaterIntake",
+      "description": "A single water consumption log entry for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "quantityMl": { "type": "integer", "description": "Volume in millilitres (1..10000)" },
+        "date": { "type": "string", "description": "ISO date YYYY-MM-DD" },
+        "timestampMillis": { "type": "integer", "description": "Client epoch millis of drink time" },
+        "note": { "type": "string", "description": "Optional note up to 240 chars" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "quantityMl", "date", "timestampMillis", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Hydration preferences, reminders, and theme settings for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "userName": { "type": "string", "description": "Display name" },
+        "dailyGoalMl": { "type": "integer", "description": "Daily target in millilitres" },
+        "preferredUnit": { "type": "string", "enum": ["ML", "FL_OZ"] },
+        "reminderEnabled": { "type": "boolean" },
+        "reminderPaused": { "type": "boolean" },
+        "reminderStartTime": { "type": "string" },
+        "reminderEndTime": { "type": "string" },
+        "reminderIntervalMinutes": { "type": "integer" },
+        "wakeUpTime": { "type": "string" },
+        "sleepTime": { "type": "string" },
+        "themeMode": { "type": "string", "enum": ["LIGHT", "DARK", "SYSTEM"] },
+        "weatherCity": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "userName",
+        "dailyGoalMl",
+        "preferredUnit",
+        "reminderEnabled",
+        "reminderPaused",
+        "reminderStartTime",
+        "reminderEndTime",
+        "reminderIntervalMinutes",
+        "wakeUpTime",
+        "sleepTime",
+        "themeMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Achievement": {
+      "title": "Achievement",
+      "description": "Gamification badge unlocked state for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "achievementName": { "type": "string" },
+        "description": { "type": "string" },
+        "points": { "type": "integer" },
+        "unlocked": { "type": "boolean" },
+        "unlockedDate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "achievementName", "description", "points", "unlocked", "createdAt", "updatedAt"]
+    },
+    "FocusSession": {
+      "title": "FocusSession",
+      "description": "Smart Focus Mode session record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "mode": { "type": "string", "enum": ["STUDY", "WORK", "MEETING"] },
+        "durationMinutes": { "type": "integer" },
+        "startTimeMillis": { "type": "integer" },
+        "endTimeMillis": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "mode", "durationMinutes", "startTimeMillis", "endTimeMillis", "completed", "createdAt", "updatedAt"]
+    },
+    "PlantProgress": {
+      "title": "PlantProgress",
+      "description": "Virtual garden growth stage and points for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "currentStage": { "type": "integer" },
+        "growthPoints": { "type": "integer" },
+        "lastUpdatedMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "currentStage", "growthPoints", "lastUpdatedMillis", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/water_intake/{intakeId}": {
+      "schema": { "$ref": "#/entities/WaterIntake" },
+      "description": "User's personal water intake records"
+    },
+    "/users/{userId}/settings/preferences": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User's hydration preferences and reminder schedule"
+    },
+    "/users/{userId}/achievements/{achievementId}": {
+      "schema": { "$ref": "#/entities/Achievement" },
+      "description": "User's unlocked hydration achievements"
+    },
+    "/users/{userId}/focus_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/FocusSession" },
+      "description": "User's Smart Focus Mode sessions"
+    },
+    "/users/{userId}/plant/progress": {
+      "schema": { "$ref": "#/entities/PlantProgress" },
+      "description": "User's virtual garden plant progress"
+    }
+  }
+}
