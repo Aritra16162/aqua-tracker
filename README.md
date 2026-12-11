@@ -490,14 +490,6 @@ Potential improvements include:
 
 ---
 
-## 👨‍💻 Author
-
-**Aritra Dasgupta**
-
-- GitHub: [@Aritra16162](https://github.com/Aritra16162)
-- Project: [AquaTrack](https://github.com/Aritra16162/aqua-tracker)
-
----
 
 ## 📄 License
 
